@@ -1,0 +1,31 @@
+# gas_data — gas tables and SRIM tables
+
+Inputs for the gas and the primary ionization. Paths are set in
+[../config/chamber.cfg](../config/chamber.cfg).
+
+| File | Config key | Needed by | How to make it |
+|---|---|---|---|
+| `ar_93_co2_7.gas` (or another `*.gas`) | `Gas.File` | all drift modes | Magboltz gas table, made with `../../test/gas_sim_test` and copied here |
+| SRIM table, e.g. `alpha_in_arco2_3atm.txt` | `Alpha.SrimFile` | `alpha` mode | SRIM "Stopping/Range Tables", ion He, target = the gas mixture at the operating density, saved as text |
+
+## Gas table
+
+- Its gas mixture, pressure and temperature must be the chamber's. Leave
+  `Gas.Pressure` / `Gas.Temperature` empty to use the values in the table.
+- The table's E-field range must cover the fields in the chamber.
+  `driftsim field` prints min/max |E| along the chamber axis. Outside the table
+  Garfield extrapolates, and drift velocity, diffusion and especially
+  attachment become unreliable.
+- `../../test/gas_sim_test` currently makes Ar/CO₂ 93/7 at 3 atm and 293.15 K,
+  100–10000 V/cm (20 points). Change the range there if the chamber needs it.
+- The `Microscopic` engine does not use the table's transport values. It
+  computes them from Magboltz cross sections of the table's gas composition.
+
+## SRIM table
+
+- The table that ships with Garfield (`Examples/Srim/Alpha_in_Ar.txt`) is for
+  pure argon at 1 atm (1.78 mg/cm³). It is fine for testing the code but wrong
+  for Ar/CO₂ at 3 atm. Compute a new one.
+- `TrackSrim` groups electrons into clusters of `Alpha.ClusterSize`. Each cluster is
+  drifted as **one weighted electron**: all of its electrons share one path and one
+  fate (attached or not). For cloud-spread or attachment studies, use smaller clusters.
