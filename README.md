@@ -49,20 +49,25 @@ These **values** in `config/chamber.cfg` are also still empty (marked `TODO`):
 ```bash
 source /home/chris/garfield/garfield-install/share/Garfield/setupGarfield.sh
 cd comsol_sim
-cmake -S . -B build
-cmake --build build -j
+cmake --preset default            # configures into ../build/comsol_sim
+cmake --build --preset default
 ```
+
+The build folder lives **outside** `comsol_sim/` (`drift_sim_garfield/build/comsol_sim`),
+so copying or cloning the project to another machine never takes a
+machine-specific build along. CMake refuses a build folder inside `comsol_sim/`.
+Without presets: `cmake -S . -B ../build/comsol_sim`.
 
 ## Run
 
 ```bash
-./build/driftsim check                 # what is missing?
-./build/driftsim gas                   # only create the gas table (if missing)
-./build/driftsim field                 # field map: ranges, V / |E| / mesh plots
-./build/driftsim single                # Source.NElectrons electrons from Source.Point
-./build/driftsim cloud                 # Gaussian cloud (Cloud.Sigma) around Source.Point
-./build/driftsim scan                  # start grid -> transparency map
-./build/driftsim alpha                 # alpha tracks from SRIM, Run.NEvents events
+../build/comsol_sim/driftsim check                 # what is missing?
+../build/comsol_sim/driftsim gas                   # only create the gas table (if missing)
+../build/comsol_sim/driftsim field                 # field map: ranges, V / |E| / mesh plots
+../build/comsol_sim/driftsim single                # Source.NElectrons electrons from Source.Point
+../build/comsol_sim/driftsim cloud                 # Gaussian cloud (Cloud.Sigma) around Source.Point
+../build/comsol_sim/driftsim scan                  # start grid -> transparency map
+../build/comsol_sim/driftsim alpha                 # alpha tracks from SRIM, Run.NEvents events
 ```
 
 | Option | Meaning |
@@ -77,7 +82,7 @@ Example: one electron with each engine from the same point:
 
 ```bash
 for e in RKF MC Microscopic; do
-  ./build/driftsim single -b --set Transport.Engine=$e \
+  ../build/comsol_sim/driftsim single -b --set Transport.Engine=$e \
       --set "Source.Point=0 0 2.5" --set Output.File=output/single_$e.root
 done
 ```
@@ -92,10 +97,10 @@ Every mode except `check` needs a Magboltz gas table. If the file (`Gas.File`, o
 `Gas.Pressure` is missing, `driftsim` stops with an error instead.
 
 ```bash
-./build/driftsim gas                                   # create gas_data/ar_93_co2_7.gas if missing
-./build/driftsim gas --gas-file gas_data/arco2_2atm.gas --set Gas.Pressure=1520
-./build/driftsim gas --force                           # recompute an existing table
-./build/driftsim single --gas-file /path/to/other.gas  # use another table (created if missing)
+../build/comsol_sim/driftsim gas                                   # create gas_data/ar_93_co2_7.gas if missing
+../build/comsol_sim/driftsim gas --gas-file gas_data/arco2_2atm.gas --set Gas.Pressure=1520
+../build/comsol_sim/driftsim gas --force                           # recompute an existing table
+../build/comsol_sim/driftsim single --gas-file /path/to/other.gas  # use another table (created if missing)
 ```
 
 Computing a table takes about 20 s per field point and 1e7 collisions (measured

@@ -12,10 +12,28 @@
 #
 # Build
 #   source /home/chris/garfield/garfield-install/share/Garfield/setupGarfield.sh
-#   cmake -S . -B build && cmake --build build -j
-#   ./build/driftsim check          # lists which input files are still missing
+#   cmake --preset default && cmake --build --preset default
+#   ../build/comsol_sim/driftsim check   # lists which input files are still missing
+#   (the build folder must be outside comsol_sim/, see the check below)
 # =============================================================================
 cmake_minimum_required(VERSION 3.16)
+
+# --- build folder must be OUTSIDE the source tree ----------------------------
+# The build is machine-specific (absolute paths, rpaths, compiled binaries).
+# Keeping it out of comsol_sim/ means copying or cloning the project to another
+# system never carries a stale build along. Default location (CMakePresets.json):
+#   <parent of comsol_sim>/build/comsol_sim
+file(RELATIVE_PATH _bin_rel "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
+if(_bin_rel STREQUAL "" OR NOT _bin_rel MATCHES "^\\.\\./")
+  message(FATAL_ERROR
+    "Build folder ${CMAKE_CURRENT_BINARY_DIR} is inside the source tree.\n"
+    "Build outside comsol_sim/ instead, e.g. from comsol_sim/:\n"
+    "  cmake --preset default            (-> ../build/comsol_sim)\n"
+    "  or: cmake -S . -B ../build/comsol_sim\n"
+    "Then delete the CMakeCache.txt and CMakeFiles/ that this attempt created in "
+    "${CMAKE_CURRENT_BINARY_DIR}.")
+endif()
+
 project(driftsim LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)

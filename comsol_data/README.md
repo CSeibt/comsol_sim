@@ -4,7 +4,7 @@ This folder holds the COMSOL output that `driftsim` reads through
 `Garfield::ComponentComsol`. It is empty until the chamber model is exported.
 The file names below are the defaults in [../config/chamber.cfg](../config/chamber.cfg)
 (keys `Field.*` and `Electrode.<label>.WeightingPotential`). Run
-`./build/driftsim check` to see which ones are still missing.
+`../build/comsol_sim/driftsim check` to see which ones are still missing.
 
 The reference for formats is the Garfield example
 `/home/chris/garfield/garfieldpp/Examples/Comsol/`: `mesh.mphtxt`, `dielectrics.dat`,
