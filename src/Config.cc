@@ -158,6 +158,14 @@ SimConfig LoadConfig(const std::string& file,
   c.ionMobilityFile = Str(env, "Gas.IonMobility");
   c.pressure = Num(env, "Gas.Pressure", std::nan(""));
   c.temperature = Num(env, "Gas.Temperature", std::nan(""));
+  c.gasComposition = Str(env, "Gas.Composition");
+  c.gasFieldMin = Num(env, "Gas.FieldMin", 100.);
+  c.gasFieldMax = Num(env, "Gas.FieldMax", 10000.);
+  c.gasFieldPoints = static_cast<std::size_t>(Num(env, "Gas.FieldPoints", 20));
+  c.gasFieldLog = Bool(env, "Gas.FieldLog", true);
+  c.gasCollisions = static_cast<int>(Num(env, "Gas.Collisions", 10));
+  c.gasPenningRate = Num(env, "Gas.PenningRate", 0.);
+  c.gasPenningGas = Str(env, "Gas.PenningGas");
 
   // Sensor / transport
   c.useSensorArea = Vec(env, "Sensor.Area", c.sensorArea);
@@ -220,6 +228,20 @@ std::vector<InputIssue> CheckInputs(const SimConfig& c, const std::string& mode)
   const bool needsTransport = mode != "field";
   const bool all = mode == "check";
 
+  // What a missing gas table needs to be created (CreateGasFile).
+  const bool canCreateGas = !c.gasComposition.empty() && !std::isnan(c.pressure);
+  const std::string gasRecipe =
+      "Set Gas.Composition (e.g. 'Ar 93 CO2 7') and Gas.Pressure [Torr] so it can "
+      "be created, or pass --gas-file PATH to an existing table.";
+
+  // Mode "gas" only creates the gas table: nothing else is needed.
+  if (mode == "gas") {
+    need(!c.gasFile.empty(), "Gas.File is empty (or pass --gas-file PATH).");
+    need(!c.gasComposition.empty(), "Gas.Composition is empty (e.g. 'Ar 93 CO2 7').");
+    need(!std::isnan(c.pressure), "Gas.Pressure [Torr] is not set.");
+    return issues;
+  }
+
   // Field map: needed by every mode.
   needFile(c.fieldPath(c.meshFile), "Field.Mesh",
            "Export the mesh from COMSOL as .mphtxt into comsol_data/.");
@@ -243,8 +265,20 @@ std::vector<InputIssue> CheckInputs(const SimConfig& c, const std::string& mode)
   }
 
   // Gas
-  needFile(c.inputPath(c.gasFile), "Gas.File",
-           "Generate it with ../test/gas_sim_test and copy it into gas_data/.");
+  // A missing table is not fatal if it can be created from the Gas.* keys;
+  // the drift modes then create it before the run (takes minutes).
+  const std::string gasPath = c.inputPath(c.gasFile);
+  if (gasPath.empty()) {
+    need(false, "Gas.File is empty (or pass --gas-file PATH).");
+  } else if (!fs::exists(gasPath)) {
+    if (canCreateGas) {
+      need(false, "gas table " + gasPath +
+                      " not found; it will be created from Gas.Composition "
+                      "(Magboltz, takes minutes).", false);
+    } else {
+      need(false, "missing file " + gasPath + "  (Gas.File). " + gasRecipe);
+    }
+  }
   if (c.signalIons || all) {
     need(!c.ionMobilityFile.empty(),
          "Gas.IonMobility is empty (needed for ion signals).", c.signalIons);

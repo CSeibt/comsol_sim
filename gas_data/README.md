@@ -5,7 +5,7 @@ Inputs for the gas and the primary ionization. Paths are set in
 
 | File | Config key | Needed by | How to make it |
 |---|---|---|---|
-| `ar_93_co2_7.gas` (or another `*.gas`) | `Gas.File` | all drift modes | Magboltz gas table, made with `../../test/gas_sim_test` and copied here |
+| `ar_93_co2_7.gas` (or another `*.gas`) | `Gas.File` / `--gas-file` | all drift modes | Magboltz gas table. **Created automatically** by `driftsim` if missing (`driftsim gas` creates it only), from the `Gas.*` config keys |
 | SRIM table, e.g. `alpha_in_arco2_3atm.txt` | `Alpha.SrimFile` | `alpha` mode | SRIM "Stopping/Range Tables", ion He, target = the gas mixture at the operating density, saved as text |
 
 ## Gas table
@@ -16,8 +16,12 @@ Inputs for the gas and the primary ionization. Paths are set in
   `driftsim field` prints min/max |E| along the chamber axis. Outside the table
   Garfield extrapolates, and drift velocity, diffusion and especially
   attachment become unreliable.
-- `../../test/gas_sim_test` currently makes Ar/CO₂ 93/7 at 3 atm and 293.15 K,
-  100–10000 V/cm (20 points). Change the range there if the chamber needs it.
+- The default config creates Ar/CO₂ 93/7 at 3 atm (2280 Torr) and 293.15 K,
+  100–10000 V/cm (20 log-spaced points), the same as `../../test/gas_sim_test`.
+  Change `Gas.Composition`, `Gas.Pressure` and `Gas.Field*` if the chamber needs it,
+  and give the new table its own name (`--gas-file`) so the old one is not reused.
+- An existing file is never checked against the `Gas.*` keys: if you change the
+  mixture, use a new file name or `--force`.
 - The `Microscopic` engine does not use the table's transport values. It
   computes them from Magboltz cross sections of the table's gas composition.
 

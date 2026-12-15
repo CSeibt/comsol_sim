@@ -1,10 +1,11 @@
 // main.cpp — driftsim: electron drift in the AlphaChamber (anode + 2 grids).
 //
 // Usage
-//   driftsim <mode> [-c config] [-b] [--set Key=Value ...]
+//   driftsim <mode> [-c config] [-b] [--gas-file PATH] [--force] [--set Key=Value ...]
 //
 // Modes
 //   check   print the config and list missing input files / values (no Garfield run)
+//   gas     only create the gas table (Gas.File or --gas-file) from the Gas.* keys
 //   field   load the field map, print ranges, plot V, |E|, mesh       -> needs comsol_data/*
 //   single  drift Source.NElectrons electrons from Source.Point         -> + gas table
 //   cloud   Gaussian cloud around Source.Point (Cloud.Sigma)
@@ -15,17 +16,23 @@
 //   -c FILE        config file (default: <project>/config/chamber.cfg)
 //   -b             batch mode: no canvases on screen, PDFs are still written
 //   --set K=V      override a config key, may be repeated
+//   --gas-file P   gas table to use (relative to the working directory); replaces
+//                  Gas.File. If it does not exist it is created first (Magboltz,
+//                  minutes) from Gas.Composition, Gas.Pressure, Gas.Field*, ...
+//   --force        recompute the gas table even if the file exists (overwrites it)
 //
 // Input files (paths set in the config; see comsol_data/README.md):
 //   comsol_data/mesh.mphtxt, dielectrics.dat, potential.txt   field map (all modes)
 //   comsol_data/wp_<label>.txt                                 weighting potentials (signals)
 //   gas_data/<gas>.gas                                         Magboltz gas table
+//                                                              (created if missing)
 //   gas_data/<srim>.txt                                        SRIM table (alpha mode)
 #include <TApplication.h>
 #include <TROOT.h>
 
 #include <algorithm>
 #include <cstring>
+#include <filesystem>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -34,6 +41,7 @@
 #include "Chamber.hh"
 #include "Classify.hh"
 #include "Config.hh"
+#include "CreateGasFile.hh"
 #include "Garfield/Random.hh"
 #include "Garfield/Sensor.hh"
 #include "Output.hh"
@@ -45,12 +53,16 @@ using namespace driftsim;
 
 namespace {
 
-const std::vector<std::string> kModes = {"check", "field", "single",
-                                         "cloud", "scan",  "alpha"};
+const std::vector<std::string> kModes = {"check", "gas",  "field", "single",
+                                         "cloud", "scan", "alpha"};
 
 void Usage() {
-  std::cout << "Usage: driftsim <mode> [-c config] [-b] [--set Key=Value ...]\n"
-               "Modes: check | field | single | cloud | scan | alpha\n"
+  std::cout << "Usage: driftsim <mode> [-c config] [-b] [--gas-file PATH] [--force]\n"
+               "                [--set Key=Value ...]\n"
+               "Modes: check | gas | field | single | cloud | scan | alpha\n"
+               "  gas          only create the gas table, no simulation\n"
+               "  --gas-file   gas table to use; created first if it does not exist\n"
+               "  --force      recompute the gas table even if it exists\n"
                "Default config: " DRIFTSIM_PROJECT_DIR "/config/chamber.cfg\n";
 }
 
@@ -86,7 +98,8 @@ void DriftEvent(long event, const std::vector<StartPoint>& pts, Transport& tr,
   out.FillSignals(event, ch.GetSensor());
 }
 
-int Run(const std::string& mode, SimConfig& cfg) {
+/// Run one mode. `forceGas`: recompute the gas table even if it exists.
+int Run(const std::string& mode, SimConfig& cfg, bool forceGas) {
   // ---- 1. inputs -----------------------------------------------------------
   std::cout << "Checking inputs for mode '" << mode << "':\n";
   const bool fatal = ReportIssues(CheckInputs(cfg, mode));
@@ -95,6 +108,11 @@ int Run(const std::string& mode, SimConfig& cfg) {
     std::cerr << "Missing inputs, stopping. Run 'driftsim check' for an overview.\n";
     return 1;
   }
+
+  // ---- gas table: use the existing file or create it (CreateGasFile.hh) -----
+  // Mode "gas" stops here; all other modes need the table for the chamber.
+  if (!EnsureGasFile(cfg, forceGas)) return 1;
+  if (mode == "gas") return 0;
 
   if (cfg.seed != 0) Garfield::Random::SetSeed(cfg.seed);
 
@@ -178,12 +196,21 @@ int main(int argc, char* argv[]) {
   std::string cfgFile = DRIFTSIM_PROJECT_DIR "/config/chamber.cfg";
   std::vector<std::string> overrides;
   bool batch = false;
+  bool forceGas = false;
   for (int i = 2; i < argc; ++i) {
     const std::string a = argv[i];
     if (a == "-c" && i + 1 < argc) {
       cfgFile = argv[++i];
     } else if (a == "--set" && i + 1 < argc) {
       overrides.emplace_back(argv[++i]);
+    } else if (a == "--gas-file" && i + 1 < argc) {
+      // Paths on the command line are relative to the working directory, so
+      // make it absolute before it replaces Gas.File (which is relative to
+      // the project). As an override it is also recorded in the output file.
+      const auto path = std::filesystem::absolute(argv[++i]).lexically_normal();
+      overrides.push_back("Gas.File=" + path.string());
+    } else if (a == "--force") {
+      forceGas = true;
     } else if (a == "-b") {
       batch = true;
     } else {
@@ -205,7 +232,7 @@ int main(int argc, char* argv[]) {
 
   // Interactive canvases need a TApplication; in batch mode only PDFs are written.
   std::unique_ptr<TApplication> app;
-  const bool interactive = !batch && cfg.plot && mode != "check";
+  const bool interactive = !batch && cfg.plot && mode != "check" && mode != "gas";
   if (interactive) {
     int fakeArgc = 1;
     app = std::make_unique<TApplication>("driftsim", &fakeArgc, argv);
@@ -215,7 +242,7 @@ int main(int argc, char* argv[]) {
 
   int rc = 1;
   try {
-    rc = Run(mode, cfg);
+    rc = Run(mode, cfg, forceGas);
   } catch (const std::exception& e) {
     std::cerr << "Error: " << e.what() << "\n";
     rc = 1;

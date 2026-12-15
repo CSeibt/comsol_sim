@@ -18,6 +18,7 @@ comsol_sim/
 ├── include/              headers (namespace driftsim)
 │   ├── Config.hh         config file -> SimConfig, input checks
 │   ├── Chamber.hh        ComponentComsol + MediumMagboltz + Sensor + electrodes
+│   ├── CreateGasFile.hh  creates a missing Magboltz gas table from the Gas.* keys
 │   ├── Sources.hh        start points: point, Gaussian cloud, scan grid, SRIM alpha track
 │   ├── Transport.hh      one interface for DriftLineRKF / AvalancheMC / AvalancheMicroscopic
 │   ├── Classify.hh       end point -> anode / grid1 / grid2 / left area / attached
@@ -37,7 +38,7 @@ comsol_sim/
 | `dielectrics.dat` | `comsol_data/` | `Field.Dielectrics` | all modes |
 | `potential.txt` | `comsol_data/` | `Field.Potential` | all modes |
 | `wp_anode.txt`, `wp_grid1.txt`, `wp_grid2.txt` | `comsol_data/` | `Electrode.<label>.WeightingPotential` | signals (`Signal.Enable`) |
-| `ar_93_co2_7.gas` | `gas_data/` | `Gas.File` | all drift modes |
+| `ar_93_co2_7.gas` | `gas_data/` | `Gas.File` or `--gas-file` | all drift modes; **created automatically if missing** |
 | SRIM table | `gas_data/` | `Alpha.SrimFile` | `alpha` |
 
 These **values** in `config/chamber.cfg` are also still empty (marked `TODO`):
@@ -56,6 +57,7 @@ cmake --build build -j
 
 ```bash
 ./build/driftsim check                 # what is missing?
+./build/driftsim gas                   # only create the gas table (if missing)
 ./build/driftsim field                 # field map: ranges, V / |E| / mesh plots
 ./build/driftsim single                # Source.NElectrons electrons from Source.Point
 ./build/driftsim cloud                 # Gaussian cloud (Cloud.Sigma) around Source.Point
@@ -68,6 +70,8 @@ cmake --build build -j
 | `-c FILE` | another config file (default `config/chamber.cfg`) |
 | `-b` | batch: no windows, PDFs are still written |
 | `--set Key=Value` | override a config key; repeat as needed |
+| `--gas-file PATH` | gas table to use (relative to the working directory), replaces `Gas.File`; created first if it does not exist |
+| `--force` | recompute the gas table even if the file exists (overwrites it) |
 
 Example: one electron with each engine from the same point:
 
@@ -77,6 +81,26 @@ for e in RKF MC Microscopic; do
       --set "Source.Point=0 0 2.5" --set Output.File=output/single_$e.root
 done
 ```
+
+### Gas table
+
+Every mode except `check` needs a Magboltz gas table. If the file (`Gas.File`, or
+`--gas-file PATH`) does not exist, `driftsim` creates it **before** the run from the
+`Gas.*` keys in the config: `Gas.Composition` (e.g. `Ar 93 CO2 7`), `Gas.Pressure`,
+`Gas.Temperature`, `Gas.FieldMin/Max/Points/Log`, `Gas.Collisions`, and optionally
+`Gas.PenningRate/PenningGas`. Later runs reuse the file. If `Gas.Composition` or
+`Gas.Pressure` is missing, `driftsim` stops with an error instead.
+
+```bash
+./build/driftsim gas                                   # create gas_data/ar_93_co2_7.gas if missing
+./build/driftsim gas --gas-file gas_data/arco2_2atm.gas --set Gas.Pressure=1520
+./build/driftsim gas --force                           # recompute an existing table
+./build/driftsim single --gas-file /path/to/other.gas  # use another table (created if missing)
+```
+
+Computing a table takes about 20 s per field point and 1e7 collisions (measured
+here). The default (20 points, `Gas.Collisions = 10`) can therefore take around an
+hour. Run `driftsim gas` once, separately, before the simulations.
 
 Relative input paths are resolved against `comsol_sim/`, so `driftsim` runs from any
 directory. `Output.File` is relative to the working directory (default

@@ -47,6 +47,7 @@ set(DRIFTSIM_PROJECT_DIR "${CMAKE_CURRENT_SOURCE_DIR}" CACHE PATH
 add_library(driftsim_core STATIC
   src/Config.cc
   src/Chamber.cc
+  src/CreateGasFile.cc
   src/Sources.cc
   src/Transport.cc
   src/Classify.cc

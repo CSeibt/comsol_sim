@@ -59,6 +59,15 @@ struct SimConfig {
   std::string ionMobilityFile; ///< e.g. IonMobility_Ar+_Ar.txt (Garfield data dir)
   double pressure = std::nan("");    ///< [Torr]; NaN = keep value of gas file
   double temperature = std::nan(""); ///< [K];    NaN = keep value of gas file
+  // Used only to create a missing gas table (see CreateGasFile.hh).
+  std::string gasComposition;        ///< "Ar 93 CO2 7"
+  double gasFieldMin = 100.;         ///< [V/cm]
+  double gasFieldMax = 10000.;       ///< [V/cm]
+  std::size_t gasFieldPoints = 20;
+  bool gasFieldLog = true;
+  int gasCollisions = 10;            ///< Magboltz collisions / 1e7
+  double gasPenningRate = 0.;        ///< 0 = no Penning transfer
+  std::string gasPenningGas;
 
   // ---- sensor & transport ----------------------------------------------------
   bool useSensorArea = false;
@@ -118,7 +127,7 @@ struct InputIssue {
 };
 
 /// Check that all files and values needed by a mode are there.
-/// mode: check | field | single | cloud | scan | alpha
+/// mode: check | gas | field | single | cloud | scan | alpha
 std::vector<InputIssue> CheckInputs(const SimConfig& cfg, const std::string& mode);
 
 /// Print the configuration in readable form.
