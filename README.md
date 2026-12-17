@@ -15,6 +15,7 @@ exports, gas table, electrode positions and start points still have to be added.
 comsol_sim/
 ├── CMakeLists.txt        builds library driftsim_core + executable driftsim
 ├── main.cpp              entry point: argument parsing and the modes
+├── plotGas.cpp           ROOT macro: show a gas table (copied into the build folder)
 ├── include/              headers (namespace driftsim)
 │   ├── Config.hh         config file -> SimConfig, input checks
 │   ├── Chamber.hh        ComponentComsol + MediumMagboltz + Sensor + electrodes
@@ -113,6 +114,17 @@ table falls back to the default, with a warning. Rebuild after editing the block
 Computing a table takes about 20 s per field point and 1e7 collisions (measured
 here). The default (20 points, `Gas.Collisions = 10`) can therefore take around an
 hour. Run `driftsim gas` once, separately, before the simulations.
+
+To look at a table, use the ROOT macro [plotGas.cpp](plotGas.cpp). CMake copies it into
+the build folder. It shows the drift velocity, the diffusion coefficients, the Townsend
+coefficient and the attachment coefficient against E on screen, and saves nothing:
+
+```bash
+cd ../build/comsol_sim
+root -l plotGas.cpp                                 # table named by Gas.File in config/chamber.cfg
+root -l 'plotGas.cpp("gas_data/ar_95_ch4_5.gas")'   # another table (relative to comsol_sim/)
+root -l 'plotGas.cpp("", "IonMobility_Ar+_Ar.txt")' # also the ion drift velocity
+```
 
 Relative input paths are resolved against `comsol_sim/`, so `driftsim` runs from any
 directory. `Output.File` is relative to the working directory (default

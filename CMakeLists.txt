@@ -4,6 +4,7 @@
 #
 # Layout
 #   main.cpp          entry point, one executable "driftsim" with several modes
+#   plotGas.cpp       ROOT macro: show a gas table (copied into the build folder)
 #   include/          headers of the framework (namespace driftsim)
 #   src/              implementation; built as static library "driftsim_core"
 #   config/           run configuration (ROOT TEnv format), see chamber.cfg
@@ -87,3 +88,10 @@ target_compile_options(driftsim PRIVATE -Wall -Wextra)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_link_options(driftsim PRIVATE "LINKER:--disable-new-dtags")
 endif()
+
+# --- ROOT macros -------------------------------------------------------------
+# Copy the macros next to the executable so they can be run from the build
+# folder (root -l plotGas.cpp). @ONLY replaces just @DRIFTSIM_PROJECT_DIR@, which
+# the macro uses to find config/ and gas_data/. configure_file re-copies
+# automatically when the source macro changes.
+configure_file(plotGas.cpp ${CMAKE_CURRENT_BINARY_DIR}/plotGas.cpp @ONLY)
