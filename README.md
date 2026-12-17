@@ -93,8 +93,15 @@ Every mode except `check` needs a Magboltz gas table. If the file (`Gas.File`, o
 `--gas-file PATH`) does not exist, `driftsim` creates it **before** the run from the
 `Gas.*` keys in the config: `Gas.Composition` (e.g. `Ar 93 CO2 7`), `Gas.Pressure`,
 `Gas.Temperature`, `Gas.FieldMin/Max/Points/Log`, `Gas.Collisions`, and optionally
-`Gas.PenningRate/PenningGas`. Later runs reuse the file. If `Gas.Composition` or
-`Gas.Pressure` is missing, `driftsim` stops with an error instead.
+`Gas.PenningRate/PenningGas`. Later runs reuse the file.
+
+Every gas setting has a default, listed as named constants in the **"GAS SETTINGS"
+block at the top of [include/CreateGasFile.hh](include/CreateGasFile.hh)**
+(`gasdefaults::kComposition`, `kPressure`, `kFieldMin`, ...). A key left empty in the
+config uses that default; a value in the config (or `--set`) always wins. An empty
+`Gas.Pressure`/`Gas.Temperature` keeps a *loaded* table's own value; only a *new*
+table falls back to the default, with a warning. Rebuild after editing the block.
+`Gas.FieldPoints` must be at least 2.
 
 ```bash
 ../build/comsol_sim/driftsim gas                                   # create gas_data/ar_93_co2_7.gas if missing

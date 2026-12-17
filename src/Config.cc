@@ -154,18 +154,25 @@ SimConfig LoadConfig(const std::string& file,
   c.collectingElectrode = Str(env, "Electrode.Collecting", "anode");
 
   // Gas
+  // Gas: an empty or missing key falls back to gasdefaults (CreateGasFile.hh).
+  // Str() returns "" for a key that is present but empty, so the string
+  // defaults are applied explicitly. Pressure/temperature stay NaN when empty
+  // (= keep the loaded table's values); see GasSpecFromConfig for creation.
   c.gasFile = Str(env, "Gas.File");
+  if (c.gasFile.empty()) c.gasFile = gasdefaults::kFile;
   c.ionMobilityFile = Str(env, "Gas.IonMobility");
   c.pressure = Num(env, "Gas.Pressure", std::nan(""));
   c.temperature = Num(env, "Gas.Temperature", std::nan(""));
   c.gasComposition = Str(env, "Gas.Composition");
-  c.gasFieldMin = Num(env, "Gas.FieldMin", 100.);
-  c.gasFieldMax = Num(env, "Gas.FieldMax", 10000.);
-  c.gasFieldPoints = static_cast<std::size_t>(Num(env, "Gas.FieldPoints", 20));
-  c.gasFieldLog = Bool(env, "Gas.FieldLog", true);
-  c.gasCollisions = static_cast<int>(Num(env, "Gas.Collisions", 10));
-  c.gasPenningRate = Num(env, "Gas.PenningRate", 0.);
-  c.gasPenningGas = Str(env, "Gas.PenningGas");
+  if (c.gasComposition.empty()) c.gasComposition = gasdefaults::kComposition;
+  c.gasFieldMin = Num(env, "Gas.FieldMin", gasdefaults::kFieldMin);
+  c.gasFieldMax = Num(env, "Gas.FieldMax", gasdefaults::kFieldMax);
+  c.gasFieldPoints = static_cast<std::size_t>(
+      Num(env, "Gas.FieldPoints", static_cast<double>(gasdefaults::kFieldPoints)));
+  c.gasFieldLog = Bool(env, "Gas.FieldLog", gasdefaults::kFieldLog);
+  c.gasCollisions = static_cast<int>(Num(env, "Gas.Collisions", gasdefaults::kCollisions));
+  c.gasPenningRate = Num(env, "Gas.PenningRate", gasdefaults::kPenningRate);
+  c.gasPenningGas = Str(env, "Gas.PenningGas", gasdefaults::kPenningGas);
 
   // Sensor / transport
   c.useSensorArea = Vec(env, "Sensor.Area", c.sensorArea);
@@ -174,7 +181,13 @@ SimConfig LoadConfig(const std::string& file,
   c.microInitialEnergy = Num(env, "Transport.Micro.InitialEnergy", 0.1);
   c.enableAttachment = Bool(env, "Transport.Attachment", true);
   c.storeDriftLines = Bool(env, "Transport.StoreDriftLines", false);
-  c.threads = static_cast<unsigned>(Num(env, "Transport.Threads", 1));
+  // Threads: 0 = all cores, 1 = single-threaded, n = n threads. Checked here
+  // because a negative value would wrap around to a huge unsigned number.
+  const double threads = Num(env, "Transport.Threads", 1);
+  if (threads < 0 || threads != std::floor(threads)) {
+    throw std::runtime_error("Config: Transport.Threads must be an integer >= 0.");
+  }
+  c.threads = static_cast<unsigned>(threads);
 
   // Sources
   Vec(env, "Source.Point", c.point);
@@ -228,17 +241,21 @@ std::vector<InputIssue> CheckInputs(const SimConfig& c, const std::string& mode)
   const bool needsTransport = mode != "field";
   const bool all = mode == "check";
 
-  // What a missing gas table needs to be created (CreateGasFile).
-  const bool canCreateGas = !c.gasComposition.empty() && !std::isnan(c.pressure);
-  const std::string gasRecipe =
-      "Set Gas.Composition (e.g. 'Ar 93 CO2 7') and Gas.Pressure [Torr] so it can "
-      "be created, or pass --gas-file PATH to an existing table.";
+  // A missing gas table can always be created: every gas setting has a
+  // default in gasdefaults (CreateGasFile.hh). Report which values are not
+  // set in the config, so the defaults are used knowingly.
+  auto gasDefaultNotes = [&]() {
+    if (std::isnan(c.pressure)) {
+      std::ostringstream msg;  // stream: prints 2280, not 2280.000000
+      msg << "Gas.Pressure not set: a new gas table uses the default "
+          << gasdefaults::kPressure << " Torr (CreateGasFile.hh).";
+      need(false, msg.str(), false);
+    }
+  };
 
   // Mode "gas" only creates the gas table: nothing else is needed.
   if (mode == "gas") {
-    need(!c.gasFile.empty(), "Gas.File is empty (or pass --gas-file PATH).");
-    need(!c.gasComposition.empty(), "Gas.Composition is empty (e.g. 'Ar 93 CO2 7').");
-    need(!std::isnan(c.pressure), "Gas.Pressure [Torr] is not set.");
+    gasDefaultNotes();
     return issues;
   }
 
@@ -268,16 +285,10 @@ std::vector<InputIssue> CheckInputs(const SimConfig& c, const std::string& mode)
   // A missing table is not fatal if it can be created from the Gas.* keys;
   // the drift modes then create it before the run (takes minutes).
   const std::string gasPath = c.inputPath(c.gasFile);
-  if (gasPath.empty()) {
-    need(false, "Gas.File is empty (or pass --gas-file PATH).");
-  } else if (!fs::exists(gasPath)) {
-    if (canCreateGas) {
-      need(false, "gas table " + gasPath +
-                      " not found; it will be created from Gas.Composition "
-                      "(Magboltz, takes minutes).", false);
-    } else {
-      need(false, "missing file " + gasPath + "  (Gas.File). " + gasRecipe);
-    }
+  if (!fs::exists(gasPath)) {
+    need(false, "gas table " + gasPath + " not found; it will be created from '" +
+                    c.gasComposition + "' (Magboltz, takes minutes).", false);
+    gasDefaultNotes();
   }
   if (c.signalIons || all) {
     need(!c.ionMobilityFile.empty(),

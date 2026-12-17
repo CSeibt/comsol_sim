@@ -18,6 +18,8 @@
 #include <string>
 #include <vector>
 
+#include "CreateGasFile.hh"  // gasdefaults: gas settings and their defaults
+
 class TEnv;
 
 namespace driftsim {
@@ -55,19 +57,20 @@ struct SimConfig {
   std::string collectingElectrode = "anode";  ///< for transparency maps
 
   // ---- gas -----------------------------------------------------------------
-  std::string gasFile;         ///< Magboltz gas table (*.gas)
+  std::string gasFile = gasdefaults::kFile;  ///< Magboltz gas table (*.gas)
   std::string ionMobilityFile; ///< e.g. IonMobility_Ar+_Ar.txt (Garfield data dir)
   double pressure = std::nan("");    ///< [Torr]; NaN = keep value of gas file
   double temperature = std::nan(""); ///< [K];    NaN = keep value of gas file
-  // Used only to create a missing gas table (see CreateGasFile.hh).
-  std::string gasComposition;        ///< "Ar 93 CO2 7"
-  double gasFieldMin = 100.;         ///< [V/cm]
-  double gasFieldMax = 10000.;       ///< [V/cm]
-  std::size_t gasFieldPoints = 20;
-  bool gasFieldLog = true;
-  int gasCollisions = 10;            ///< Magboltz collisions / 1e7
-  double gasPenningRate = 0.;        ///< 0 = no Penning transfer
-  std::string gasPenningGas;
+  // Used only to create a missing gas table. Defaults: gasdefaults in
+  // CreateGasFile.hh (the only place where they are defined).
+  std::string gasComposition = gasdefaults::kComposition;  ///< "Ar 93 CO2 7"
+  double gasFieldMin = gasdefaults::kFieldMin;             ///< [V/cm]
+  double gasFieldMax = gasdefaults::kFieldMax;             ///< [V/cm]
+  std::size_t gasFieldPoints = gasdefaults::kFieldPoints;
+  bool gasFieldLog = gasdefaults::kFieldLog;
+  int gasCollisions = gasdefaults::kCollisions;            ///< Magboltz collisions / 1e7
+  double gasPenningRate = gasdefaults::kPenningRate;       ///< 0 = no Penning transfer
+  std::string gasPenningGas = gasdefaults::kPenningGas;
 
   // ---- sensor & transport ----------------------------------------------------
   bool useSensorArea = false;

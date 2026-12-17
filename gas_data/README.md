@@ -12,6 +12,8 @@ Inputs for the gas and the primary ionization. Paths are set in
 
 - Its gas mixture, pressure and temperature must be the chamber's. Leave
   `Gas.Pressure` / `Gas.Temperature` empty to use the values in the table.
+- Defaults for every `Gas.*` key (used when the key is empty) are the named
+  constants at the top of [../include/CreateGasFile.hh](../include/CreateGasFile.hh).
 - The table's E-field range must cover the fields in the chamber.
   `driftsim field` prints min/max |E| along the chamber axis. Outside the table
   Garfield extrapolates, and drift velocity, diffusion and especially
