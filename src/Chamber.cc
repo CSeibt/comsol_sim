@@ -5,6 +5,11 @@
 #include <exception>
 #include <iostream>
 
+// Source files only (never in headers, where it would leak into every file
+// that includes them, ROOT and Garfield included). Checked: no driftsim name
+// clashes with a std name.
+using namespace std;
+
 namespace driftsim {
 
 bool Chamber::Build() {
@@ -31,11 +36,11 @@ bool Chamber::LoadField() {
                             m_cfg.fieldPath(m_cfg.dielectricsFile),
                             m_cfg.fieldPath(m_cfg.potentialFile),
                             m_cfg.lengthUnit)) {
-      std::cerr << "Chamber: ComponentComsol::Initialise failed.\n";
+      cerr << "Chamber: ComponentComsol::Initialise failed.\n";
       return false;
     }
-  } catch (const std::exception& e) {
-    std::cerr << "Chamber: could not load the field map: " << e.what() << "\n";
+  } catch (const exception& e) {
+    cerr << "Chamber: could not load the field map: " << e.what() << "\n";
     return false;
   }
 
@@ -60,27 +65,27 @@ bool Chamber::LoadField() {
 // Gas: gas_data/<name>.gas (made with ../test/gas_sim_test)
 // -----------------------------------------------------------------------------
 bool Chamber::LoadGas() {
-  const std::string file = m_cfg.inputPath(m_cfg.gasFile);
+  const string file = m_cfg.inputPath(m_cfg.gasFile);
   if (!m_gas.LoadGasFile(file)) {
-    std::cerr << "Chamber: could not load gas table " << file << "\n";
+    cerr << "Chamber: could not load gas table " << file << "\n";
     return false;
   }
   // The gas table was computed at one pressure/temperature. Changing them here
   // only makes sense for small corrections; regenerate the table otherwise.
-  if (!std::isnan(m_cfg.pressure) &&
-      std::abs(m_cfg.pressure - m_gas.GetPressure()) > 1.e-3 * m_gas.GetPressure()) {
-    std::cerr << "Chamber: WARNING Gas.Pressure = " << m_cfg.pressure
+  if (!isnan(m_cfg.pressure) &&
+      abs(m_cfg.pressure - m_gas.GetPressure()) > 1.e-3 * m_gas.GetPressure()) {
+    cerr << "Chamber: WARNING Gas.Pressure = " << m_cfg.pressure
               << " Torr differs from the gas table (" << m_gas.GetPressure()
               << " Torr). Using the config value.\n";
     m_gas.SetPressure(m_cfg.pressure);
   }
-  if (!std::isnan(m_cfg.temperature)) m_gas.SetTemperature(m_cfg.temperature);
+  if (!isnan(m_cfg.temperature)) m_gas.SetTemperature(m_cfg.temperature);
 
   // Ion mobility, needed only for ion drift (signals with Signal.Ions = true).
   // Plain file names are looked up in $GARFIELD_INSTALL/share/Garfield/Data.
   if (!m_cfg.ionMobilityFile.empty() &&
       !m_gas.LoadIonMobility(m_cfg.ionMobilityFile)) {
-    std::cerr << "Chamber: could not load ion mobility " << m_cfg.ionMobilityFile
+    cerr << "Chamber: could not load ion mobility " << m_cfg.ionMobilityFile
               << " (is setupGarfield.sh sourced?)\n";
     return false;
   }
@@ -101,12 +106,12 @@ bool Chamber::LoadWeightingPotentials() {
     }
     try {
       if (!m_field.SetWeightingPotential(m_cfg.fieldPath(e.weightingFile), e.label)) {
-        std::cerr << "Chamber: weighting potential for " << e.label << " failed.\n";
+        cerr << "Chamber: weighting potential for " << e.label << " failed.\n";
         return false;
       }
-    } catch (const std::exception& ex) {
+    } catch (const exception& ex) {
       if (m_cfg.signalEnable) {
-        std::cerr << "Chamber: " << ex.what() << "\n";
+        cerr << "Chamber: " << ex.what() << "\n";
         return false;
       }
       // Without signals a missing weighting potential is not an error.
@@ -114,7 +119,7 @@ bool Chamber::LoadWeightingPotentials() {
     }
   }
   if (m_cfg.signalEnable && !m_hasWeighting) {
-    std::cerr << "Chamber: Signal.Enable = true but not every electrode has a "
+    cerr << "Chamber: Signal.Enable = true but not every electrode has a "
                  "weighting potential.\n";
     return false;
   }
@@ -141,7 +146,7 @@ bool Chamber::SetupSensor() {
   } else {
     ok = m_sensor.SetArea(true);
   }
-  if (!ok) std::cerr << "Chamber: could not set the sensor area.\n";
+  if (!ok) cerr << "Chamber: could not set the sensor area.\n";
   return ok;
 }
 

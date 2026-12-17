@@ -24,26 +24,35 @@ namespace driftsim {
 // missing. A value set in the config (or with --set / --gas-file) always wins.
 // These are the only place in the code where gas defaults are defined:
 // Config.hh/.cc and GasSpec below take them from here. Rebuild after editing.
+/// A gas mixture: list of (Magboltz gas name, fraction) pairs, e.g.
+/// {{"Ar", 93.}, {"CO2", 7.}}. Fractions are relative (Magboltz normalises
+/// them), so percent or parts both work. Magboltz allows at most 6 gases.
+using GasMixture = std::vector<std::pair<std::string, double>>;
+
 namespace gasdefaults {
 
 /// Gas table to load / create (Gas.File), relative to the project dir.
-inline constexpr const char* kFile = "gas_data/ar_93_co2_7.gas";
+inline constexpr const char* kFile = "gas_data/ar_95_ch4_5.gas";
 
-/// Mixture (Gas.Composition): Magboltz gas names and fractions, max. 6 gases.
-inline constexpr const char* kComposition = "Ar 93 CO2 7";
+/// Mixture (Gas.Composition): one {name, fraction} pair per gas, max. 6 gases.
+/// Add or remove lines to change the number of components.
+inline const GasMixture kComposition = {
+    {"Ar", 95.},
+    {"CH4", 5.},
+};
 
-/// Pressure [Torr] (Gas.Pressure). 760 Torr = 1 atm; 2280 Torr = 3 atm.
+/// Pressure [Torr] (Gas.Pressure). Standard here: 1050 mbar = 787.5651 Torr.
 /// Only used when CREATING a table: when loading one with Gas.Pressure empty,
 /// the table keeps its own pressure. A warning is printed when it is used.
-inline constexpr double kPressure = 2280.;
+inline constexpr double kPressure = 1050. * 0.750062;   // 1050 mbar to Torr = 787.5651 Torr
 
 /// Temperature [K] (Gas.Temperature); same rule as kPressure.
 inline constexpr double kTemperature = 293.15;
 
 /// E-field grid of the table [V/cm] (Gas.FieldMin/FieldMax/FieldPoints/FieldLog).
 /// Must cover the |E| range printed by `driftsim field`.
-inline constexpr double kFieldMin = 100.;
-inline constexpr double kFieldMax = 10000.;
+inline constexpr double kFieldMin = 10.;   // must be > 0 (log grid)
+inline constexpr double kFieldMax = 1.5e3;  // 1500 V/cm
 inline constexpr std::size_t kFieldPoints = 20;
 inline constexpr bool kFieldLog = true;  ///< logarithmic spacing of the points
 
@@ -63,7 +72,7 @@ struct SimConfig;  // Config.hh (only used by reference here)
 
 /// Everything Magboltz needs to compute one gas table (defaults: gasdefaults).
 struct GasSpec {
-  std::vector<std::pair<std::string, double>> components;  ///< (gas, fraction)
+  GasMixture components = gasdefaults::kComposition;  ///< (gas, fraction)
   double pressure = gasdefaults::kPressure;        ///< [Torr]
   double temperature = gasdefaults::kTemperature;  ///< [K]
   double fieldMin = gasdefaults::kFieldMin;        ///< [V/cm]
@@ -79,6 +88,9 @@ struct GasSpec {
 /// gasdefaults (pressure/temperature with a warning). Throws std::runtime_error
 /// if a value is malformed.
 GasSpec GasSpecFromConfig(const SimConfig& cfg);
+
+/// The mixture in config syntax, e.g. "Ar 95 CH4 5" (for messages).
+std::string FormatComposition(const GasMixture& mix);
 
 /// Short description, e.g. "Ar/CO2 93/7, 2280 Torr, 293.15 K, 100-10000 V/cm (20 pts)".
 std::string Describe(const GasSpec& spec);

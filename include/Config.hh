@@ -63,7 +63,8 @@ struct SimConfig {
   double temperature = std::nan(""); ///< [K];    NaN = keep value of gas file
   // Used only to create a missing gas table. Defaults: gasdefaults in
   // CreateGasFile.hh (the only place where they are defined).
-  std::string gasComposition = gasdefaults::kComposition;  ///< "Ar 93 CO2 7"
+  /// "Ar 93 CO2 7"; empty = use gasdefaults::kComposition (CreateGasFile.hh)
+  std::string gasComposition;
   double gasFieldMin = gasdefaults::kFieldMin;             ///< [V/cm]
   double gasFieldMax = gasdefaults::kFieldMax;             ///< [V/cm]
   std::size_t gasFieldPoints = gasdefaults::kFieldPoints;

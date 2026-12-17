@@ -13,11 +13,16 @@
 #include "Garfield/ViewFEMesh.hh"
 #include "Garfield/ViewField.hh"
 
+// Source files only (never in headers, where it would leak into every file
+// that includes them, ROOT and Garfield included). Checked: no driftsim name
+// clashes with a std name.
+using namespace std;
+
 namespace driftsim {
 
-std::string PlotFileName(const SimConfig& cfg, const std::string& name) {
-  std::filesystem::path p(cfg.outputFile);
-  if (p.has_parent_path()) std::filesystem::create_directories(p.parent_path());
+string PlotFileName(const SimConfig& cfg, const string& name) {
+  filesystem::path p(cfg.outputFile);
+  if (p.has_parent_path()) filesystem::create_directories(p.parent_path());
   p.replace_extension();
   return p.string() + "_" + name + ".pdf";
 }
@@ -83,12 +88,12 @@ void PlotField(Chamber& ch, const SimConfig& cfg) {
   cM->SaveAs(PlotFileName(cfg, "mesh").c_str());
 }
 
-void ReportFieldRange(Chamber& ch, std::size_t n) {
+void ReportFieldRange(Chamber& ch, size_t n) {
   const Area a = GetArea(ch);
   const double xc = 0.5 * (a.xmin + a.xmax);
   double emin = 1.e30, emax = 0.;
-  std::size_t bad = 0;
-  for (std::size_t i = 0; i <= n; ++i) {
+  size_t bad = 0;
+  for (size_t i = 0; i <= n; ++i) {
     const double z = a.zmin + (a.zmax - a.zmin) * i / n;
     double ex = 0., ey = 0., ez = 0.;
     Garfield::Medium* m = nullptr;
@@ -98,11 +103,11 @@ void ReportFieldRange(Chamber& ch, std::size_t n) {
       ++bad;
       continue;
     }
-    const double e = std::sqrt(ex * ex + ey * ey + ez * ez);
-    emin = std::min(emin, e);
-    emax = std::max(emax, e);
+    const double e = sqrt(ex * ex + ey * ey + ez * ez);
+    emin = min(emin, e);
+    emax = max(emax, e);
   }
-  std::cout << "|E| along z at (x, y) = (" << xc << ", " << a.yMid() << "):  min "
+  cout << "|E| along z at (x, y) = (" << xc << ", " << a.yMid() << "):  min "
             << emin << " V/cm, max " << emax << " V/cm  (" << bad << " of " << n + 1
             << " points not in gas)\n"
             << "-> the gas table (Gas.File) must cover this range, otherwise "
@@ -110,11 +115,11 @@ void ReportFieldRange(Chamber& ch, std::size_t n) {
 }
 
 DriftPlot::DriftPlot(const SimConfig& cfg)
-    : m_cfg(cfg), m_view(std::make_unique<Garfield::ViewDrift>()) {}
+    : m_cfg(cfg), m_view(make_unique<Garfield::ViewDrift>()) {}
 
 DriftPlot::~DriftPlot() = default;
 
-void DriftPlot::Draw(Chamber& ch, const std::string& name) {
+void DriftPlot::Draw(Chamber& ch, const string& name) {
   const Area a = GetArea(ch);
   auto* c = new TCanvas(("c_" + name).c_str(), name.c_str(), 800, 800);
   auto* mesh = MakeMeshView(ch, c, a);

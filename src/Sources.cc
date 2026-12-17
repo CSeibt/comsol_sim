@@ -9,18 +9,23 @@
 #include "Garfield/TrackSrim.hh"
 #include "Garfield/ViewDrift.hh"
 
+// Source files only (never in headers, where it would leak into every file
+// that includes them, ROOT and Garfield included). Checked: no driftsim name
+// clashes with a std name.
+using namespace std;
+
 namespace driftsim {
 
-std::vector<StartPoint> PointSource(const SimConfig& cfg) {
+vector<StartPoint> PointSource(const SimConfig& cfg) {
   StartPoint p;
   p.x = cfg.point[0];
   p.y = cfg.point[1];
   p.z = cfg.point[2];
-  return std::vector<StartPoint>(cfg.nElectrons, p);
+  return vector<StartPoint>(cfg.nElectrons, p);
 }
 
-std::vector<StartPoint> GaussianCloud(const SimConfig& cfg) {
-  std::vector<StartPoint> pts(cfg.nElectrons);
+vector<StartPoint> GaussianCloud(const SimConfig& cfg) {
+  vector<StartPoint> pts(cfg.nElectrons);
   for (auto& p : pts) {
     p.x = Garfield::RndmGaussian(cfg.point[0], cfg.cloudSigma[0]);
     p.y = Garfield::RndmGaussian(cfg.point[1], cfg.cloudSigma[1]);
@@ -29,21 +34,21 @@ std::vector<StartPoint> GaussianCloud(const SimConfig& cfg) {
   return pts;
 }
 
-std::vector<StartPoint> ScanGrid(const SimConfig& cfg) {
+vector<StartPoint> ScanGrid(const SimConfig& cfg) {
   // Bin centres of an nx x ny grid, so the points match the TH2D of the output.
-  const auto nx = static_cast<std::size_t>(cfg.scanX[2]);
-  const auto ny = static_cast<std::size_t>(cfg.scanY[2]);
+  const auto nx = static_cast<size_t>(cfg.scanX[2]);
+  const auto ny = static_cast<size_t>(cfg.scanY[2]);
   const double dx = (cfg.scanX[1] - cfg.scanX[0]) / nx;
   const double dy = (cfg.scanY[1] - cfg.scanY[0]) / ny;
-  std::vector<StartPoint> pts;
+  vector<StartPoint> pts;
   pts.reserve(nx * ny * cfg.scanRepeats);
-  for (std::size_t i = 0; i < nx; ++i) {
-    for (std::size_t j = 0; j < ny; ++j) {
+  for (size_t i = 0; i < nx; ++i) {
+    for (size_t j = 0; j < ny; ++j) {
       StartPoint p;
       p.x = cfg.scanX[0] + (i + 0.5) * dx;
       p.y = cfg.scanY[0] + (j + 0.5) * dy;
       p.z = cfg.scanZ;
-      for (std::size_t k = 0; k < cfg.scanRepeats; ++k) pts.push_back(p);
+      for (size_t k = 0; k < cfg.scanRepeats; ++k) pts.push_back(p);
     }
   }
   return pts;
@@ -52,20 +57,20 @@ std::vector<StartPoint> ScanGrid(const SimConfig& cfg) {
 // -----------------------------------------------------------------------------
 
 AlphaSource::AlphaSource(const SimConfig& cfg, Garfield::Sensor& sensor)
-    : m_cfg(cfg), m_track(std::make_unique<Garfield::TrackSrim>(&sensor)) {}
+    : m_cfg(cfg), m_track(make_unique<Garfield::TrackSrim>(&sensor)) {}
 
 AlphaSource::~AlphaSource() = default;
 
 bool AlphaSource::Init() {
-  const std::string file = m_cfg.inputPath(m_cfg.srimFile);
+  const string file = m_cfg.inputPath(m_cfg.srimFile);
   if (!m_track->ReadFile(file)) {
-    std::cerr << "AlphaSource: could not read SRIM table " << file << "\n";
+    cerr << "AlphaSource: could not read SRIM table " << file << "\n";
     return false;
   }
   m_track->SetKineticEnergy(m_cfg.alphaEnergy);
   m_track->SetTargetClusterSize(m_cfg.alphaClusterSize);
-  if (!std::isnan(m_cfg.workFunction)) m_track->SetWorkFunction(m_cfg.workFunction);
-  if (!std::isnan(m_cfg.fanoFactor)) m_track->SetFanoFactor(m_cfg.fanoFactor);
+  if (!isnan(m_cfg.workFunction)) m_track->SetWorkFunction(m_cfg.workFunction);
+  if (!isnan(m_cfg.fanoFactor)) m_track->SetFanoFactor(m_cfg.fanoFactor);
   m_track->Print();
   return true;
 }
@@ -76,17 +81,17 @@ void AlphaSource::EnablePlotting(Garfield::ViewDrift* view) {
 
 void AlphaSource::DisablePlotting() { m_track->DisablePlotting(); }
 
-std::vector<StartPoint> AlphaSource::NewEvent(std::vector<ClusterInfo>& clusters) {
+vector<StartPoint> AlphaSource::NewEvent(vector<ClusterInfo>& clusters) {
   clusters.clear();
   double dx = m_cfg.alphaDir[0], dy = m_cfg.alphaDir[1], dz = m_cfg.alphaDir[2];
   if (m_cfg.alphaIsotropic) Garfield::RndmDirection(dx, dy, dz);
 
   const auto& p = m_cfg.alphaPos;
   if (!m_track->NewTrack(p[0], p[1], p[2], 0., dx, dy, dz)) {
-    std::cerr << "AlphaSource: track generation failed.\n";
+    cerr << "AlphaSource: track generation failed.\n";
     return {};
   }
-  std::vector<StartPoint> pts;
+  vector<StartPoint> pts;
   for (const auto& c : m_track->GetClusters()) {
     clusters.push_back({c.x, c.y, c.z, c.t, c.n, c.energy, c.kinetic});
     // One weighted electron per cluster. For studies of the cloud spread,
@@ -96,7 +101,7 @@ std::vector<StartPoint> AlphaSource::NewEvent(std::vector<ClusterInfo>& clusters
     s.y = c.y;
     s.z = c.z;
     s.t = c.t;
-    s.weight = static_cast<std::size_t>(std::max(c.n, 1));
+    s.weight = static_cast<size_t>(max(c.n, 1));
     pts.push_back(s);
   }
   return pts;

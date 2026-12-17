@@ -12,9 +12,14 @@
 
 #include "Garfield/Sensor.hh"
 
+// Source files only (never in headers, where it would leak into every file
+// that includes them, ROOT and Garfield included). Checked: no driftsim name
+// clashes with a std name.
+using namespace std;
+
 namespace driftsim {
 
-Output::Output(const SimConfig& cfg, const std::string& mode)
+Output::Output(const SimConfig& cfg, const string& mode)
     : m_cfg(cfg), m_mode(mode) {}
 
 Output::~Output() {
@@ -22,11 +27,11 @@ Output::~Output() {
 }
 
 bool Output::Open() {
-  const std::filesystem::path p(m_cfg.outputFile);
-  if (p.has_parent_path()) std::filesystem::create_directories(p.parent_path());
+  const filesystem::path p(m_cfg.outputFile);
+  if (p.has_parent_path()) filesystem::create_directories(p.parent_path());
   m_file.reset(TFile::Open(m_cfg.outputFile.c_str(), "RECREATE"));
   if (!m_file || m_file->IsZombie()) {
-    std::cerr << "Output: cannot open " << m_cfg.outputFile << "\n";
+    cerr << "Output: cannot open " << m_cfg.outputFile << "\n";
     m_file.reset();
     return false;
   }
@@ -127,7 +132,7 @@ void Output::FillElectron(long event, long id, const DriftResult& r) {
   }
 }
 
-void Output::FillClusters(long event, const std::vector<ClusterInfo>& clusters) {
+void Output::FillClusters(long event, const vector<ClusterInfo>& clusters) {
   if (!m_clusters) return;
   for (const auto& c : clusters) {
     m_c = {event, c.x, c.y, c.z, c.t, c.energy, c.kinetic, c.n};
@@ -141,10 +146,10 @@ void Output::FillSignals(long event, Garfield::Sensor& sensor) {
   const double t0 = m_cfg.signalTStart;
   const double t1 = t0 + m_cfg.signalNSteps * m_cfg.signalTStep;
   for (const auto& e : m_cfg.electrodes) {
-    const std::string name = "signal_" + e.label + "_evt" + std::to_string(event);
+    const string name = "signal_" + e.label + "_evt" + to_string(event);
     TH1D h(name.c_str(), (e.label + ";t [ns];i [fC/ns]").c_str(),
            static_cast<int>(m_cfg.signalNSteps), t0, t1);
-    for (std::size_t i = 0; i < m_cfg.signalNSteps; ++i) {
+    for (size_t i = 0; i < m_cfg.signalNSteps; ++i) {
       h.SetBinContent(static_cast<int>(i) + 1, sensor.GetSignal(e.label, i));
     }
     h.Write();
@@ -162,7 +167,7 @@ void Output::Close() {
   }
   m_file->Write();
   m_file->Close();
-  std::cout << "Output written to " << m_cfg.outputFile << "\n";
+  cout << "Output written to " << m_cfg.outputFile << "\n";
   m_file.reset();
 }
 

@@ -12,20 +12,25 @@
 #include "Garfield/Sensor.hh"
 #include "Garfield/ViewDrift.hh"
 
+// Source files only (never in headers, where it would leak into every file
+// that includes them, ROOT and Garfield included). Checked: no driftsim name
+// clashes with a std name.
+using namespace std;
+
 namespace driftsim {
 
 namespace {
 
-Transport::Engine ParseEngine(const std::string& s) {
+Transport::Engine ParseEngine(const string& s) {
   if (s == "RKF") return Transport::Engine::RKF;
   if (s == "MC") return Transport::Engine::MC;
   if (s == "Microscopic") return Transport::Engine::Microscopic;
-  throw std::runtime_error("Unknown Transport.Engine '" + s + "'");
+  throw runtime_error("Unknown Transport.Engine '" + s + "'");
 }
 
 /// Electrons handed to Garfield per batch in the multithreaded path. Bounds
 /// the memory of the result lists and gives a progress message per batch.
-constexpr std::size_t kBatchSize = 10000;
+constexpr size_t kBatchSize = 10000;
 
 /// Copy start/end (and optionally the full path) of a Garfield particle.
 /// Garfield stores the start point as path.front() and the end point as
@@ -61,12 +66,12 @@ Transport::Transport(const SimConfig& cfg, Garfield::Sensor& sensor)
     : m_cfg(cfg), m_engine(ParseEngine(cfg.engine)) {
   switch (m_engine) {
     case Engine::RKF:
-      m_rkf = std::make_unique<Garfield::DriftLineRKF>(&sensor);
+      m_rkf = make_unique<Garfield::DriftLineRKF>(&sensor);
       m_rkf->EnableAvalanche(false);  // ionization chamber: no gain
       if (cfg.signalEnable) m_rkf->EnableSignalCalculation();
       break;
     case Engine::MC:
-      m_mc = std::make_unique<Garfield::AvalancheMC>(&sensor);
+      m_mc = make_unique<Garfield::AvalancheMC>(&sensor);
       m_mc->SetDistanceSteps(cfg.mcDistanceStep);
       m_mc->EnableAttachment(cfg.enableAttachment);
       m_mc->EnableMultiplication(false);
@@ -74,7 +79,7 @@ Transport::Transport(const SimConfig& cfg, Garfield::Sensor& sensor)
       if (cfg.signalEnable) m_mc->EnableSignalCalculation();
       break;
     case Engine::Microscopic:
-      m_micro = std::make_unique<Garfield::AvalancheMicroscopic>(&sensor);
+      m_micro = make_unique<Garfield::AvalancheMicroscopic>(&sensor);
       m_micro->EnableDriftLines(cfg.storeDriftLines);
       m_micro->EnablePathLengthComputation();
       if (cfg.signalEnable) m_micro->EnableSignalCalculation();
@@ -91,7 +96,7 @@ Transport::Transport(const SimConfig& cfg, Garfield::Sensor& sensor)
     if (m_micro) m_micro->EnableMultithreading(cfg.threads, false);
   }
   if (cfg.signalEnable && cfg.signalIons) {
-    m_ionDrift = std::make_unique<Garfield::DriftLineRKF>(&sensor);
+    m_ionDrift = make_unique<Garfield::DriftLineRKF>(&sensor);
     m_ionDrift->EnableAvalanche(false);
     m_ionDrift->EnableSignalCalculation();
   }
@@ -99,7 +104,7 @@ Transport::Transport(const SimConfig& cfg, Garfield::Sensor& sensor)
 
 Transport::~Transport() = default;
 
-std::string Transport::EngineName() const { return m_cfg.engine; }
+string Transport::EngineName() const { return m_cfg.engine; }
 
 void Transport::EnablePlotting(Garfield::ViewDrift* view) {
   if (m_rkf) m_rkf->EnablePlotting(view);
@@ -115,7 +120,7 @@ void Transport::DisablePlotting() {
 }
 
 DriftResult Transport::DriftElectron(double x, double y, double z, double t,
-                                     std::size_t w) {
+                                     size_t w) {
   DriftResult r;
   r.x0 = x; r.y0 = y; r.z0 = z; r.t0 = t;
   r.weight = w;
@@ -128,9 +133,9 @@ DriftResult Transport::DriftElectron(double x, double y, double z, double t,
       m_rkf->GetEndPoint(r.x1, r.y1, r.z1, r.t1, r.status);
       r.pathLength = m_rkf->GetPathLength();
       if (m_cfg.storeDriftLines) {
-        const std::size_t n = m_rkf->GetNumberOfDriftLinePoints();
-        for (std::size_t i = 0; i < n; ++i) {
-          std::array<double, 4> q{};
+        const size_t n = m_rkf->GetNumberOfDriftLinePoints();
+        for (size_t i = 0; i < n; ++i) {
+          array<double, 4> q{};
           m_rkf->GetDriftLinePoint(i, q[0], q[1], q[2], q[3]);
           r.path.push_back(q);
         }
@@ -158,8 +163,8 @@ DriftResult Transport::DriftElectron(double x, double y, double z, double t,
   return r;
 }
 
-std::vector<DriftResult> Transport::DriftElectrons(const std::vector<StartPoint>& pts) {
-  std::vector<DriftResult> out;
+vector<DriftResult> Transport::DriftElectrons(const vector<StartPoint>& pts) {
+  vector<DriftResult> out;
   out.reserve(pts.size());
 
   // One-by-one path: RKF, or Transport.Threads = 1.
@@ -169,24 +174,24 @@ std::vector<DriftResult> Transport::DriftElectrons(const std::vector<StartPoint>
   }
 
   // Batch path: split into chunks of kBatchSize, each run on all threads.
-  for (std::size_t begin = 0; begin < pts.size(); begin += kBatchSize) {
-    const std::size_t end = std::min(pts.size(), begin + kBatchSize);
+  for (size_t begin = 0; begin < pts.size(); begin += kBatchSize) {
+    const size_t end = min(pts.size(), begin + kBatchSize);
     DriftBatch(pts, begin, end, out);
     if (pts.size() > kBatchSize) {
-      std::cout << "  drifted " << end << "/" << pts.size() << " electrons\n";
+      cout << "  drifted " << end << "/" << pts.size() << " electrons\n";
     }
   }
   return out;
 }
 
-void Transport::DriftBatch(const std::vector<StartPoint>& pts, std::size_t begin,
-                           std::size_t end, std::vector<DriftResult>& out) {
+void Transport::DriftBatch(const vector<StartPoint>& pts, size_t begin,
+                           size_t end, vector<DriftResult>& out) {
   // Note: the Resume* calls clear Garfield's result lists at their start, so
   // ClearParticles() only removes leftovers from earlier calls; the start
   // points added here are the only "alive" particles that get transported.
   if (m_mc) {
     m_mc->ClearParticles();
-    for (std::size_t i = begin; i < end; ++i) {
+    for (size_t i = begin; i < end; ++i) {
       const auto& p = pts[i];
       m_mc->AddElectron(p.x, p.y, p.z, p.t, p.weight);
     }
@@ -198,7 +203,7 @@ void Transport::DriftBatch(const std::vector<StartPoint>& pts, std::size_t begin
     }
   } else if (m_micro) {
     m_micro->ClearParticles();
-    for (std::size_t i = begin; i < end; ++i) {
+    for (size_t i = begin; i < end; ++i) {
       const auto& p = pts[i];
       // Same start as DriftElectron(): small energy, random direction.
       m_micro->AddElectron(p.x, p.y, p.z, p.t, m_cfg.microInitialEnergy, 0., 0., 0.,
@@ -210,12 +215,12 @@ void Transport::DriftBatch(const std::vector<StartPoint>& pts, std::size_t begin
     for (const auto& e : m_micro->GetElectrons()) {
       DriftResult r = FromBatch(e, m_cfg.storeDriftLines);
       r.pathLength = e.pathLength;
-      out.push_back(std::move(r));
+      out.push_back(move(r));
     }
   }
 }
 
-bool Transport::DriftIon(double x, double y, double z, double t, std::size_t w) {
+bool Transport::DriftIon(double x, double y, double z, double t, size_t w) {
   if (!m_ionDrift) return false;
   m_ionDrift->SetIonSignalScalingFactor(static_cast<double>(w));
   return m_ionDrift->DriftIon(x, y, z, t);

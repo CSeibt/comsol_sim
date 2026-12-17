@@ -49,15 +49,20 @@
 #include "Sources.hh"
 #include "Transport.hh"
 
+// Source files only (never in headers, where it would leak into every file
+// that includes them, ROOT and Garfield included). Checked: no driftsim name
+// clashes with a std name.
+using namespace std;
+
 using namespace driftsim;
 
 namespace {
 
-const std::vector<std::string> kModes = {"check", "gas",  "field", "single",
+const vector<string> kModes = {"check", "gas",  "field", "single",
                                          "cloud", "scan", "alpha"};
 
 void Usage() {
-  std::cout << "Usage: driftsim <mode> [-c config] [-b] [--gas-file PATH] [--force]\n"
+  cout << "Usage: driftsim <mode> [-c config] [-b] [--gas-file PATH] [--force]\n"
                "                [--set Key=Value ...]\n"
                "Modes: check | gas | field | single | cloud | scan | alpha\n"
                "  gas          only create the gas table, no simulation\n"
@@ -67,18 +72,18 @@ void Usage() {
 }
 
 /// Print the problems; returns true if one of them is fatal.
-bool ReportIssues(const std::vector<InputIssue>& issues) {
+bool ReportIssues(const vector<InputIssue>& issues) {
   bool fatal = false;
   for (const auto& i : issues) {
-    std::cout << (i.fatal ? "  [MISSING] " : "  [note]    ") << i.what << "\n";
+    cout << (i.fatal ? "  [MISSING] " : "  [note]    ") << i.what << "\n";
     fatal |= i.fatal;
   }
-  if (issues.empty()) std::cout << "  all inputs present.\n";
+  if (issues.empty()) cout << "  all inputs present.\n";
   return fatal;
 }
 
 /// Drift a list of start points as one event; fills output and counters.
-void DriftEvent(long event, const std::vector<StartPoint>& pts, Transport& tr,
+void DriftEvent(long event, const vector<StartPoint>& pts, Transport& tr,
                 Chamber& ch, const SimConfig& cfg, Output& out, EndCounter& count) {
   // Classify one result and store it (shared by both paths below).
   auto record = [&](long id, DriftResult& r) {
@@ -91,25 +96,25 @@ void DriftEvent(long event, const std::vector<StartPoint>& pts, Transport& tr,
     // Multithreaded (MC/Microscopic, Transport.Threads != 1): Garfield drifts
     // all electrons at once. The result order differs from `pts`, so `id` is
     // just a running number; x0..t0 in each result give the true start.
-    std::cout << "  event " << event << ": drifting " << pts.size()
-              << " electrons on " << (cfg.threads == 0 ? std::string("all")
-                                                       : std::to_string(cfg.threads))
+    cout << "  event " << event << ": drifting " << pts.size()
+              << " electrons on " << (cfg.threads == 0 ? string("all")
+                                                       : to_string(cfg.threads))
               << " threads\n";
     auto results = tr.DriftElectrons(pts);
-    for (std::size_t i = 0; i < results.size(); ++i) record(static_cast<long>(i), results[i]);
+    for (size_t i = 0; i < results.size(); ++i) record(static_cast<long>(i), results[i]);
   } else {
     // One by one, with a progress line every 10 %.
-    const std::size_t step = std::max<std::size_t>(1, pts.size() / 10);
-    for (std::size_t i = 0; i < pts.size(); ++i) {
+    const size_t step = max<size_t>(1, pts.size() / 10);
+    for (size_t i = 0; i < pts.size(); ++i) {
       const auto& p = pts[i];
       DriftResult r = tr.DriftElectron(p.x, p.y, p.z, p.t, p.weight);
       record(static_cast<long>(i), r);
       if ((i + 1) % step == 0) {
-        std::cout << "  event " << event << ": " << i + 1 << "/" << pts.size() << "\r"
-                  << std::flush;
+        cout << "  event " << event << ": " << i + 1 << "/" << pts.size() << "\r"
+                  << flush;
       }
     }
-    std::cout << "\n";
+    cout << "\n";
   }
 
   // Ions from the same ionisation points (slow; only for signals). They
@@ -121,13 +126,13 @@ void DriftEvent(long event, const std::vector<StartPoint>& pts, Transport& tr,
 }
 
 /// Run one mode. `forceGas`: recompute the gas table even if it exists.
-int Run(const std::string& mode, SimConfig& cfg, bool forceGas) {
+int Run(const string& mode, SimConfig& cfg, bool forceGas) {
   // ---- 1. inputs -----------------------------------------------------------
-  std::cout << "Checking inputs for mode '" << mode << "':\n";
+  cout << "Checking inputs for mode '" << mode << "':\n";
   const bool fatal = ReportIssues(CheckInputs(cfg, mode));
   if (mode == "check") return fatal ? 1 : 0;
   if (fatal) {
-    std::cerr << "Missing inputs, stopping. Run 'driftsim check' for an overview.\n";
+    cerr << "Missing inputs, stopping. Run 'driftsim check' for an overview.\n";
     return 1;
   }
 
@@ -153,15 +158,15 @@ int Run(const std::string& mode, SimConfig& cfg, bool forceGas) {
   Output out(cfg, mode);
   if (!out.Open()) return 1;
   EndCounter count(cfg);
-  std::cout << "Transport engine: " << transport.EngineName() << "\n";
+  cout << "Transport engine: " << transport.EngineName() << "\n";
 
   // Drawing thousands of drift lines is slow and unreadable: plot small runs only.
-  constexpr std::size_t kMaxPlotted = 500;
-  std::unique_ptr<DriftPlot> plot;
+  constexpr size_t kMaxPlotted = 500;
+  unique_ptr<DriftPlot> plot;
   bool plotted = false;
-  auto maybePlot = [&](std::size_t n) {
+  auto maybePlot = [&](size_t n) {
     if (!cfg.plot || n > kMaxPlotted) return;
-    plot = std::make_unique<DriftPlot>(cfg);
+    plot = make_unique<DriftPlot>(cfg);
     transport.EnablePlotting(plot->View());
   };
 
@@ -174,8 +179,8 @@ int Run(const std::string& mode, SimConfig& cfg, bool forceGas) {
   } else if (mode == "alpha") {
     AlphaSource alpha(cfg, chamber.GetSensor());
     if (!alpha.Init()) return 1;
-    std::vector<ClusterInfo> clusters;
-    for (std::size_t ev = 0; ev < cfg.nEvents; ++ev) {
+    vector<ClusterInfo> clusters;
+    for (size_t ev = 0; ev < cfg.nEvents; ++ev) {
       const auto pts = alpha.NewEvent(clusters);
       if (ev == 0) {  // draw the first track only
         maybePlot(pts.size());
@@ -204,23 +209,23 @@ int Run(const std::string& mode, SimConfig& cfg, bool forceGas) {
 }  // namespace
 
 int main(int argc, char* argv[]) {
-  if (argc < 2 || !std::strcmp(argv[1], "-h") || !std::strcmp(argv[1], "--help")) {
+  if (argc < 2 || !strcmp(argv[1], "-h") || !strcmp(argv[1], "--help")) {
     Usage();
     return argc < 2 ? 1 : 0;
   }
-  const std::string mode = argv[1];
-  if (std::find(kModes.begin(), kModes.end(), mode) == kModes.end()) {
-    std::cerr << "Unknown mode '" << mode << "'.\n";
+  const string mode = argv[1];
+  if (find(kModes.begin(), kModes.end(), mode) == kModes.end()) {
+    cerr << "Unknown mode '" << mode << "'.\n";
     Usage();
     return 1;
   }
 
-  std::string cfgFile = DRIFTSIM_PROJECT_DIR "/config/chamber.cfg";
-  std::vector<std::string> overrides;
+  string cfgFile = DRIFTSIM_PROJECT_DIR "/config/chamber.cfg";
+  vector<string> overrides;
   bool batch = false;
   bool forceGas = false;
   for (int i = 2; i < argc; ++i) {
-    const std::string a = argv[i];
+    const string a = argv[i];
     if (a == "-c" && i + 1 < argc) {
       cfgFile = argv[++i];
     } else if (a == "--set" && i + 1 < argc) {
@@ -229,14 +234,14 @@ int main(int argc, char* argv[]) {
       // Paths on the command line are relative to the working directory, so
       // make it absolute before it replaces Gas.File (which is relative to
       // the project). As an override it is also recorded in the output file.
-      const auto path = std::filesystem::absolute(argv[++i]).lexically_normal();
+      const auto path = filesystem::absolute(argv[++i]).lexically_normal();
       overrides.push_back("Gas.File=" + path.string());
     } else if (a == "--force") {
       forceGas = true;
     } else if (a == "-b") {
       batch = true;
     } else {
-      std::cerr << "Unknown argument '" << a << "'.\n";
+      cerr << "Unknown argument '" << a << "'.\n";
       Usage();
       return 1;
     }
@@ -245,19 +250,19 @@ int main(int argc, char* argv[]) {
   SimConfig cfg;
   try {
     cfg = LoadConfig(cfgFile, overrides);
-  } catch (const std::exception& e) {
-    std::cerr << e.what() << "\n";
+  } catch (const exception& e) {
+    cerr << e.what() << "\n";
     return 1;
   }
   cfg.batch = batch;
   PrintConfig(cfg);
 
   // Interactive canvases need a TApplication; in batch mode only PDFs are written.
-  std::unique_ptr<TApplication> app;
+  unique_ptr<TApplication> app;
   const bool interactive = !batch && cfg.plot && mode != "check" && mode != "gas";
   if (interactive) {
     int fakeArgc = 1;
-    app = std::make_unique<TApplication>("driftsim", &fakeArgc, argv);
+    app = make_unique<TApplication>("driftsim", &fakeArgc, argv);
   } else {
     gROOT->SetBatch(true);
   }
@@ -265,13 +270,13 @@ int main(int argc, char* argv[]) {
   int rc = 1;
   try {
     rc = Run(mode, cfg, forceGas);
-  } catch (const std::exception& e) {
-    std::cerr << "Error: " << e.what() << "\n";
+  } catch (const exception& e) {
+    cerr << "Error: " << e.what() << "\n";
     rc = 1;
   }
 
   if (interactive && rc == 0) {
-    std::cout << "Close the ROOT window (File > Quit ROOT) to exit.\n";
+    cout << "Close the ROOT window (File > Quit ROOT) to exit.\n";
     app->Run(kTRUE);
   }
   return rc;

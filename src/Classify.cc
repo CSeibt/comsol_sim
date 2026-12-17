@@ -7,6 +7,11 @@
 
 #include "Garfield/GarfieldConstants.hh"
 
+// Source files only (never in headers, where it would leak into every file
+// that includes them, ROOT and Garfield included). Checked: no driftsim name
+// clashes with a std name.
+using namespace std;
+
 namespace driftsim {
 
 int Classify(const SimConfig& cfg, DriftResult& r) {
@@ -22,10 +27,10 @@ int Classify(const SimConfig& cfg, DriftResult& r) {
     // and take the closest one within tolerance.
     code = r.status == Garfield::StatusLeftDriftArea ? kLeftArea : kUnclassified;
     double best = 1.e30;
-    for (std::size_t i = 0; i < cfg.electrodes.size(); ++i) {
+    for (size_t i = 0; i < cfg.electrodes.size(); ++i) {
       const auto& e = cfg.electrodes[i];
-      if (std::isnan(e.z)) continue;
-      const double d = std::abs(r.z1 - e.z);
+      if (isnan(e.z)) continue;
+      const double d = abs(r.z1 - e.z);
       if (d < e.tol && d < best) {
         best = d;
         code = static_cast<int>(i);
@@ -36,7 +41,7 @@ int Classify(const SimConfig& cfg, DriftResult& r) {
   return code;
 }
 
-std::string EndName(const SimConfig& cfg, int code) {
+string EndName(const SimConfig& cfg, int code) {
   if (code >= 0 && code < static_cast<int>(cfg.electrodes.size())) {
     return cfg.electrodes[code].label;
   }
@@ -69,18 +74,18 @@ double EndCounter::Count(int code) const {
 }
 
 void EndCounter::Print() const {
-  std::cout << "---------------- end points ----------------\n";
+  cout << "---------------- end points ----------------\n";
   auto line = [&](int code) {
     const double n = Count(code);
-    std::cout << "  " << std::setw(13) << std::left << EndName(m_cfg, code)
-              << std::right << std::setw(12) << n << "   " << std::fixed
-              << std::setprecision(2) << std::setw(6)
+    cout << "  " << setw(13) << left << EndName(m_cfg, code)
+              << right << setw(12) << n << "   " << fixed
+              << setprecision(2) << setw(6)
               << (m_total > 0. ? 100. * n / m_total : 0.) << " %\n"
-              << std::defaultfloat;
+              << defaultfloat;
   };
-  for (std::size_t i = 0; i < m_electrode.size(); ++i) line(static_cast<int>(i));
+  for (size_t i = 0; i < m_electrode.size(); ++i) line(static_cast<int>(i));
   for (int c = kLeftArea; c >= kError; --c) line(c);
-  std::cout << "  total (weighted): " << m_total << "\n"
+  cout << "  total (weighted): " << m_total << "\n"
             << "---------------------------------------------\n";
 }
 
