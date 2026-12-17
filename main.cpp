@@ -80,21 +80,43 @@ bool ReportIssues(const std::vector<InputIssue>& issues) {
 /// Drift a list of start points as one event; fills output and counters.
 void DriftEvent(long event, const std::vector<StartPoint>& pts, Transport& tr,
                 Chamber& ch, const SimConfig& cfg, Output& out, EndCounter& count) {
-  const std::size_t step = std::max<std::size_t>(1, pts.size() / 10);
-  for (std::size_t i = 0; i < pts.size(); ++i) {
-    const auto& p = pts[i];
-    DriftResult r = tr.DriftElectron(p.x, p.y, p.z, p.t, p.weight);
+  // Classify one result and store it (shared by both paths below).
+  auto record = [&](long id, DriftResult& r) {
     Classify(cfg, r);
     count.Add(r);
-    out.FillElectron(event, static_cast<long>(i), r);
-    // Ion from the same ionisation point (slow; only for signals).
-    if (cfg.signalEnable && cfg.signalIons) tr.DriftIon(p.x, p.y, p.z, p.t, p.weight);
-    if ((i + 1) % step == 0) {
-      std::cout << "  event " << event << ": " << i + 1 << "/" << pts.size() << "\r"
-                << std::flush;
+    out.FillElectron(event, id, r);
+  };
+
+  if (tr.UsesBatches()) {
+    // Multithreaded (MC/Microscopic, Transport.Threads != 1): Garfield drifts
+    // all electrons at once. The result order differs from `pts`, so `id` is
+    // just a running number; x0..t0 in each result give the true start.
+    std::cout << "  event " << event << ": drifting " << pts.size()
+              << " electrons on " << (cfg.threads == 0 ? std::string("all")
+                                                       : std::to_string(cfg.threads))
+              << " threads\n";
+    auto results = tr.DriftElectrons(pts);
+    for (std::size_t i = 0; i < results.size(); ++i) record(static_cast<long>(i), results[i]);
+  } else {
+    // One by one, with a progress line every 10 %.
+    const std::size_t step = std::max<std::size_t>(1, pts.size() / 10);
+    for (std::size_t i = 0; i < pts.size(); ++i) {
+      const auto& p = pts[i];
+      DriftResult r = tr.DriftElectron(p.x, p.y, p.z, p.t, p.weight);
+      record(static_cast<long>(i), r);
+      if ((i + 1) % step == 0) {
+        std::cout << "  event " << event << ": " << i + 1 << "/" << pts.size() << "\r"
+                  << std::flush;
+      }
     }
+    std::cout << "\n";
   }
-  std::cout << "\n";
+
+  // Ions from the same ionisation points (slow; only for signals). They
+  // start at the input points, so they do not depend on the result order.
+  if (cfg.signalEnable && cfg.signalIons) {
+    for (const auto& p : pts) tr.DriftIon(p.x, p.y, p.z, p.t, p.weight);
+  }
   out.FillSignals(event, ch.GetSensor());
 }
 

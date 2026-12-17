@@ -5,6 +5,12 @@
 //   Microscopic  AvalancheMicroscopic  collision by collision (cross sections), slow
 //
 // All engines use DriftElectron (no gas gain in an ionization chamber).
+//
+// Multithreading (Transport.Threads): MC and Microscopic can drift a batch of
+// electrons on several threads. DriftElectrons() then hands all start points
+// to Garfield at once (AddElectron + ResumeAvalanche/ResumeDrifting) instead of
+// drifting them one by one. Threads = 1 keeps the one-by-one path; RKF always
+// uses it (DriftLineRKF has no multithreading).
 #pragma once
 
 #include <array>
@@ -14,6 +20,7 @@
 #include <vector>
 
 #include "Config.hh"
+#include "Sources.hh"
 
 namespace Garfield {
 class AvalancheMC;
@@ -50,6 +57,15 @@ class Transport {
   /// Drift one electron (weight w) from (x, y, z) at time t.
   DriftResult DriftElectron(double x, double y, double z, double t, std::size_t w = 1);
 
+  /// Drift all start points of one event. Multithreaded in batches for MC and
+  /// Microscopic if Transport.Threads != 1, otherwise one by one.
+  /// The order of the results is NOT the order of `pts` in the batch path;
+  /// every result carries its own start point (x0..t0) and weight.
+  std::vector<DriftResult> DriftElectrons(const std::vector<StartPoint>& pts);
+
+  /// True if DriftElectrons() uses the multithreaded batch path.
+  bool UsesBatches() const { return m_batch; }
+
   /// Drift the positive ion created at the same point (for ion signals).
   /// Uses DriftLineRKF; needs Gas.IonMobility.
   bool DriftIon(double x, double y, double z, double t, std::size_t w = 1);
@@ -66,6 +82,11 @@ class Transport {
   std::unique_ptr<Garfield::AvalancheMC> m_mc;
   std::unique_ptr<Garfield::AvalancheMicroscopic> m_micro;
   std::unique_ptr<Garfield::DriftLineRKF> m_ionDrift;  ///< for Signal.Ions
+  bool m_batch = false;  ///< MC/Microscopic with Transport.Threads != 1
+
+  /// Transport one batch on the Garfield worker threads, append the results.
+  void DriftBatch(const std::vector<StartPoint>& pts, std::size_t begin,
+                  std::size_t end, std::vector<DriftResult>& out);
 };
 
 }  // namespace driftsim
