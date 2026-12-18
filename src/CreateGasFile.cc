@@ -54,18 +54,18 @@ GasSpec GasSpecFromConfig(const SimConfig& cfg) {
   }
 
   // Pressure and temperature stay NaN in the config when the keys are empty
-  // (so a loaded table keeps its own values). For a NEW table fall back to
-  // gasdefaults, loudly: a table at the wrong pressure gives wrong drift
-  // velocities without any other warning.
+  // (so a loaded table keeps its own values). For a NEW table use the
+  // hard-coded gasdefaults, the normal case since chamber.cfg no longer sets
+  // the gas; print the values so the log shows what the table was made for.
   if (isnan(cfg.pressure)) {
-    cout << "CreateGasFile: WARNING Gas.Pressure not set, using the default "
-              << gasdefaults::kPressure << " Torr (CreateGasFile.hh).\n";
+    cout << "CreateGasFile: pressure " << gasdefaults::kPressure
+         << " Torr (hard-coded, CreateGasFile.hh).\n";
   } else {
     s.pressure = cfg.pressure;
   }
   if (isnan(cfg.temperature)) {
-    cout << "CreateGasFile: Gas.Temperature not set, using the default "
-              << gasdefaults::kTemperature << " K (CreateGasFile.hh).\n";
+    cout << "CreateGasFile: temperature " << gasdefaults::kTemperature
+         << " K (hard-coded, CreateGasFile.hh).\n";
   } else {
     s.temperature = cfg.temperature;
   }

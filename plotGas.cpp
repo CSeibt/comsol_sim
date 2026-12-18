@@ -12,10 +12,12 @@
 //   source /home/chris/garfield/garfield-install/share/Garfield/setupGarfield.sh
 //
 // Usage
-//   root -l plotGas.cpp                                   gas table of config/chamber.cfg
+//   root -l plotGas.cpp                                   the hard-coded gas table (*)
 //   root -l 'plotGas.cpp("gas_data/ar_93_co2_7.gas")'     a given table
 //   root -l 'plotGas.cpp("", "IonMobility_Ar+_Ar.txt")'   also the ion drift velocity
 // Relative paths are resolved against comsol_sim/ (like the config does).
+// (*) Gas.File from config/chamber.cfg if it is set there, otherwise kFile from
+//     the GAS SETTINGS block in include/CreateGasFile.hh (same rule as driftsim).
 
 // Garfield headers and library. $GARFIELD_INSTALL is set by setupGarfield.sh;
 // the library is found through LD_LIBRARY_PATH (set by the same script).
@@ -28,7 +30,10 @@ R__LOAD_LIBRARY(libGarfield)
 #include <TString.h>
 #include <TSystem.h>
 
+#include <fstream>
 #include <iostream>
+#include <regex>
+#include <sstream>
 #include <string>
 
 #include "Garfield/MediumMagboltz.hh"
@@ -65,17 +70,36 @@ string GasFileFromConfig() {
   return file.Strip(TString::kBoth).Data();
 }
 
+// Hard-coded gas table: the value of gasdefaults::kFile in
+// include/CreateGasFile.hh, or "" if it cannot be found. Read from the header
+// text (not #included), so the macro needs no include path of the project and
+// always matches the header as it is now, even before a rebuild.
+string GasFileFromHeader() {
+  ifstream in(ProjectDir() + "/include/CreateGasFile.hh");
+  if (!in) return "";
+  ostringstream text;
+  text << in.rdbuf();
+  // Matches e.g.:  inline constexpr const char* kFile = "gas_data/x.gas";
+  const regex re(R"re(kFile\s*=\s*"([^"]*)")re");  // custom delimiter: the pattern contains )"
+  smatch m;
+  const string s = text.str();
+  return regex_search(s, m, re) ? m[1].str() : "";
+}
+
 }  // namespace plotgas
 
 // Entry point (same name as the file, so "root plotGas.cpp" runs it).
-//   gasFile:     gas table; "" = Gas.File from config/chamber.cfg
+//   gasFile:     gas table; "" = Gas.File from config/chamber.cfg, if set
+//                there, else the hard-coded kFile (CreateGasFile.hh)
 //   ionMobility: ion mobility file from the Garfield data folder; "" = none
 void plotGas(const char* gasFile = "", const char* ionMobility = "") {
   // --- which gas table --------------------------------------------------------
   string file = gasFile;
   if (file.empty()) file = plotgas::GasFileFromConfig();
+  if (file.empty()) file = plotgas::GasFileFromHeader();
   if (file.empty()) {
-    cerr << "plotGas: no gas file given and Gas.File not found in config/chamber.cfg.\n";
+    cerr << "plotGas: no gas file given, none in config/chamber.cfg and no kFile "
+            "found in include/CreateGasFile.hh.\n";
     return;
   }
   file = plotgas::Resolve(file);

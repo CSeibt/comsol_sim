@@ -247,12 +247,12 @@ vector<InputIssue> CheckInputs(const SimConfig& c, const string& mode) {
   const bool all = mode == "check";
 
   // A missing gas table can always be created: every gas setting has a
-  // default in gasdefaults (CreateGasFile.hh). Report which values are not
-  // set in the config, so the defaults are used knowingly.
+  // hard-coded value in gasdefaults (CreateGasFile.hh). Report the pressure a
+  // new table would get, since a wrong pressure gives wrong drift velocities.
   auto gasDefaultNotes = [&]() {
     if (isnan(c.pressure)) {
       ostringstream msg;  // stream: prints 2280, not 2280.000000
-      msg << "Gas.Pressure not set: a new gas table uses the default "
+      msg << "a new gas table uses the hard-coded pressure "
           << gasdefaults::kPressure << " Torr (CreateGasFile.hh).";
       need(false, msg.str(), false);
     }
@@ -293,7 +293,7 @@ vector<InputIssue> CheckInputs(const SimConfig& c, const string& mode) {
   if (!fs::exists(gasPath)) {
     need(false, "gas table " + gasPath + " not found; it will be created from '" +
                     (c.gasComposition.empty()
-                         ? FormatComposition(gasdefaults::kComposition) + " (default)"
+                         ? FormatComposition(gasdefaults::kComposition) + " (hard-coded)"
                          : c.gasComposition) + "' (Magboltz, takes minutes).", false);
     gasDefaultNotes();
   }

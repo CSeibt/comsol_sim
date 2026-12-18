@@ -19,14 +19,15 @@ comsol_sim/
 ├── include/              headers (namespace driftsim)
 │   ├── Config.hh         config file -> SimConfig, input checks
 │   ├── Chamber.hh        ComponentComsol + MediumMagboltz + Sensor + electrodes
-│   ├── CreateGasFile.hh  creates a missing Magboltz gas table from the Gas.* keys
+│   ├── CreateGasFile.hh  hard-coded gas settings; creates a missing gas table
 │   ├── Sources.hh        start points: point, Gaussian cloud, scan grid, SRIM alpha track
 │   ├── Transport.hh      one interface for DriftLineRKF / AvalancheMC / AvalancheMicroscopic
 │   ├── Classify.hh       end point -> anode / grid1 / grid2 / left area / attached
 │   ├── Output.hh         ROOT trees and histograms
 │   └── Plotting.hh       field, mesh and drift-line PDFs
 ├── src/                  implementation of the headers
-├── config/chamber.cfg    all settings; documented line by line
+├── config/chamber.cfg    all settings except the gas; documented line by line
+├── config/chamber_legacy.cfg  old config that still sets the gas (Gas.* keys)
 ├── comsol_data/          INPUT: COMSOL exports          (see comsol_data/README.md)
 └── gas_data/             INPUT: gas table, SRIM table   (see gas_data/README.md)
 ```
@@ -39,7 +40,7 @@ comsol_sim/
 | `dielectrics.dat` | `comsol_data/` | `Field.Dielectrics` | all modes |
 | `potential.txt` | `comsol_data/` | `Field.Potential` | all modes |
 | `wp_anode.txt`, `wp_grid1.txt`, `wp_grid2.txt` | `comsol_data/` | `Electrode.<label>.WeightingPotential` | signals (`Signal.Enable`) |
-| `ar_93_co2_7.gas` | `gas_data/` | `Gas.File` or `--gas-file` | all drift modes; **created automatically if missing** |
+| `ar_95_ch4_5.gas` | `gas_data/` | `kFile` in CreateGasFile.hh, or `--gas-file` | all drift modes; **created automatically if missing** |
 | SRIM table | `gas_data/` | `Alpha.SrimFile` | `alpha` |
 
 These **values** in `config/chamber.cfg` are also still empty (marked `TODO`):
@@ -76,7 +77,7 @@ Without presets: `cmake -S . -B ../build/comsol_sim`.
 | `-c FILE` | another config file (default `config/chamber.cfg`) |
 | `-b` | batch: no windows, PDFs are still written |
 | `--set Key=Value` | override a config key; repeat as needed |
-| `--gas-file PATH` | gas table to use (relative to the working directory), replaces `Gas.File`; created first if it does not exist |
+| `--gas-file PATH` | gas table to use (relative to the working directory), replaces the hard-coded `kFile`; created first if it does not exist |
 | `--force` | recompute the gas table even if the file exists (overwrites it) |
 
 Example: one electron with each engine from the same point:
@@ -90,19 +91,20 @@ done
 
 ### Gas table
 
-Every mode except `check` needs a Magboltz gas table. If the file (`Gas.File`, or
-`--gas-file PATH`) does not exist, `driftsim` creates it **before** the run from the
-`Gas.*` keys in the config: `Gas.Composition` (e.g. `Ar 93 CO2 7`), `Gas.Pressure`,
-`Gas.Temperature`, `Gas.FieldMin/Max/Points/Log`, `Gas.Collisions`, and optionally
-`Gas.PenningRate/PenningGas`. Later runs reuse the file.
+Every mode except `check` needs a Magboltz gas table. The gas is **hard-coded** in the
+**"GAS SETTINGS" block at the top of [include/CreateGasFile.hh](include/CreateGasFile.hh)**
+(`gasdefaults::kFile`, `kComposition`, `kPressure`, `kTemperature`, `kFieldMin`, ...);
+`config/chamber.cfg` does not set it. Edit the block and rebuild to change the gas. If
+the table file (`kFile`, or `--gas-file PATH`) does not exist, `driftsim` creates it
+**before** the run from these values. Later runs reuse the file. A loaded table keeps
+its own pressure and temperature. The field grid needs at least 2 points.
 
-Every gas setting has a default, listed as named constants in the **"GAS SETTINGS"
-block at the top of [include/CreateGasFile.hh](include/CreateGasFile.hh)**
-(`gasdefaults::kComposition`, `kPressure`, `kFieldMin`, ...). A key left empty in the
-config uses that default; a value in the config (or `--set`) always wins. An empty
-`Gas.Pressure`/`Gas.Temperature` keeps a *loaded* table's own value; only a *new*
-table falls back to the default, with a warning. Rebuild after editing the block.
-`Gas.FieldPoints` must be at least 2.
+For a different measurement gas without rebuilding,
+[config/chamber_legacy.cfg](config/chamber_legacy.cfg) keeps the old config with all
+`Gas.*` keys (`Gas.File`, `Gas.Composition`, `Gas.Pressure`, `Gas.Temperature`,
+`Gas.FieldMin/Max/Points/Log`, `Gas.Collisions`, `Gas.PenningRate/PenningGas`). Copy
+its Gas section into `chamber.cfg`, or use it with `-c`; any key set there wins over
+the hard-coded value. Its other sections are not kept in sync with `chamber.cfg`.
 
 ```bash
 ../build/comsol_sim/driftsim gas                                   # create gas_data/ar_93_co2_7.gas if missing
@@ -121,7 +123,7 @@ coefficient and the attachment coefficient against E on screen, and saves nothin
 
 ```bash
 cd ../build/comsol_sim
-root -l plotGas.cpp                                 # table named by Gas.File in config/chamber.cfg
+root -l plotGas.cpp                                 # the hard-coded table (kFile)
 root -l 'plotGas.cpp("gas_data/ar_95_ch4_5.gas")'   # another table (relative to comsol_sim/)
 root -l 'plotGas.cpp("", "IonMobility_Ar+_Ar.txt")' # also the ion drift velocity
 ```

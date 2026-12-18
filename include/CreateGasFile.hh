@@ -18,12 +18,13 @@
 namespace driftsim {
 
 // =============================================================================
-//   GAS SETTINGS — defaults, edit here
+//   GAS SETTINGS — the measurement gas, edit here
 // =============================================================================
-// Each value is used when the matching key in config/chamber.cfg is empty or
-// missing. A value set in the config (or with --set / --gas-file) always wins.
-// These are the only place in the code where gas defaults are defined:
-// Config.hh/.cc and GasSpec below take them from here. Rebuild after editing.
+// config/chamber.cfg does not set the gas, so these values are used. Rebuild
+// after editing. A Gas.* key added to the config (see config/chamber_legacy.cfg),
+// --set or --gas-file still wins over the value here.
+// These are the only place in the code where the gas values are defined:
+// Config.hh/.cc and GasSpec below take them from here.
 /// A gas mixture: list of (Magboltz gas name, fraction) pairs, e.g.
 /// {{"Ar", 93.}, {"CO2", 7.}}. Fractions are relative (Magboltz normalises
 /// them), so percent or parts both work. Magboltz allows at most 6 gases.
